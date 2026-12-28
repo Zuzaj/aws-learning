@@ -1,8 +1,9 @@
 import json
 from common.products import create_product
-from common.responses import create_response
+from common.responses import create_response, handle_errors
 
 
+@handle_errors
 def handler(event, context):
     try:
         body = json.loads(event.get("body") or "{}")

@@ -1,9 +1,10 @@
 import json
 
 from common.products import get_product, update_product
-from common.responses import create_response
+from common.responses import create_response, handle_errors
 
 
+@handle_errors
 def handler(event, context):
     product_id = (event.get("pathParameters") or {}).get("id")
     if not product_id:

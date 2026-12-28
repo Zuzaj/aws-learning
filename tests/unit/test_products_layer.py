@@ -2,7 +2,7 @@
 
 
 def test_get_all_products_returns_catalog(products):
-    assert {p["id"] for p in products.get_all_products()} == {"prod_123", "prod_456"}
+    assert {p["id"] for p in products.get_all_products()} == {"prod_123", "prod_456", "prod_789"}
 
 
 def test_update_product_merges_fields(products):
@@ -23,3 +23,20 @@ def test_delete_product(products):
 
 def test_delete_product_unknown_id_returns_false(products):
     assert products.delete_product("nope") is False
+
+
+def test_get_products_by_category(products):
+    assert {p["id"] for p in products.get_products_by_category("Electronics")} == {"prod_123", "prod_456"}
+
+
+def test_get_products_by_category_ignores_case_and_spaces(products):
+    assert [p["id"] for p in products.get_products_by_category("  home goods ")] == ["prod_789"]
+
+
+def test_get_products_by_category_unknown_returns_empty(products):
+    assert products.get_products_by_category("Toys") == []
+
+
+def test_products_without_category_do_not_break_filter(products):
+    products.create_product({"name": "Mystery"})  # no category field
+    assert [p["id"] for p in products.get_products_by_category("Home Goods")] == ["prod_789"]

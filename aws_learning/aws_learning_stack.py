@@ -23,7 +23,16 @@ class AwsLearningStack(Stack):
         get_all_products_fn = self._fn("GetAllProductsFn", "get_all_products", common_layer)
 
         # GET /products
-        api = apigw.RestApi(self, "ShopApi")
+        # CORS preflight (OPTIONS) is answered by API Gateway itself on every route.
+        # Keep allow_headers in sync with CORS_HEADERS in layers/common/.../responses.py
+        api = apigw.RestApi(
+            self, "ShopApi",
+            default_cors_preflight_options=apigw.CorsOptions(
+                allow_origins=apigw.Cors.ALL_ORIGINS,
+                allow_methods=apigw.Cors.ALL_METHODS,
+                allow_headers=["Content-Type", "Authorization"],
+            ),
+        )
         products = api.root.add_resource("products")
         products.add_method("GET", apigw.LambdaIntegration(get_all_products_fn))
 
