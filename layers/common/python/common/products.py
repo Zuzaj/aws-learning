@@ -11,3 +11,21 @@ def get_product(product_id):
 
 def get_all_products():
     return list(PRODUCTS.values())
+
+def update_product(product_id, product_data):
+    if product_id in PRODUCTS:
+        PRODUCTS[product_id].update(product_data)
+        return PRODUCTS[product_id]
+    return None
+
+def delete_product(product_id):
+    if product_id in PRODUCTS:
+        del PRODUCTS[product_id]
+        return True
+    return False
+
+def create_product(product_data):
+    new_id = f"prod_{len(PRODUCTS) + 1:03d}"
+    product_data["id"] = new_id
+    PRODUCTS[new_id] = product_data
+    return product_data

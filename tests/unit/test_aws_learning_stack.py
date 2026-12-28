@@ -9,6 +9,6 @@ def test_get_product_lambda_and_route():
     stack = AwsLearningStack(app, "aws-learning")
     template = assertions.Template.from_stack(stack)
 
-    template.resource_count_is("AWS::Lambda::Function", 1)
+    template.resource_count_is("AWS::Lambda::Function", 5)
     template.resource_count_is("AWS::Lambda::LayerVersion", 1)
     template.has_resource_properties("AWS::ApiGateway::Method", {"HttpMethod": "GET"})

@@ -20,11 +20,29 @@ class AwsLearningStack(Stack):
         )
 
         get_product_fn = self._fn("GetProductFn", "get_product", common_layer)
+        get_all_products_fn = self._fn("GetAllProductsFn", "get_all_products", common_layer)
+
+        # GET /products
+        api = apigw.RestApi(self, "ShopApi")
+        products = api.root.add_resource("products")
+        products.add_method("GET", apigw.LambdaIntegration(get_all_products_fn))
 
         # GET /products/{id}
-        api = apigw.RestApi(self, "ShopApi")
-        product = api.root.add_resource("products").add_resource("{id}")
+        product = products.add_resource("{id}")
         product.add_method("GET", apigw.LambdaIntegration(get_product_fn))
+
+        # POST /products
+        create_product_fn = self._fn("CreateProductFn", "create_product", common_layer)
+        products.add_method("POST", apigw.LambdaIntegration(create_product_fn))
+
+        # PUT /products/{id}
+        update_product_fn = self._fn("UpdateProductFn", "update_product", common_layer)
+        product.add_method("PUT", apigw.LambdaIntegration(update_product_fn))
+
+        # DELETE /products/{id}
+        delete_product_fn = self._fn("DeleteProductFn", "delete_product", common_layer)
+        product.add_method("DELETE", apigw.LambdaIntegration(delete_product_fn))
+
 
     def _fn(self, name: str, folder: str, *layers: _lambda.ILayerVersion, **kw):
         """Lambda with the project's shared defaults."""
