@@ -1,4 +1,5 @@
 from aws_cdk import (
+    CfnOutput,
     Duration,
     Stack,
     aws_apigateway as apigw,
@@ -9,8 +10,9 @@ from constructs import Construct
 
 class AwsLearningStack(Stack):
 
-    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+    def __init__(self, scope: Construct, construct_id: str, *, stage_name: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
+        self.stage_name = stage_name  # "dev" or "prod": same code, separate stack per environment
 
         # Shared code (responses, product data access) used by all functions
         common_layer = _lambda.LayerVersion(
@@ -27,6 +29,8 @@ class AwsLearningStack(Stack):
         # Keep allow_headers in sync with CORS_HEADERS in layers/common/.../responses.py
         api = apigw.RestApi(
             self, "ShopApi",
+            rest_api_name=f"ShopApi-{stage_name}",
+            deploy_options=apigw.StageOptions(stage_name=stage_name),
             default_cors_preflight_options=apigw.CorsOptions(
                 allow_origins=apigw.Cors.ALL_ORIGINS,
                 allow_methods=apigw.Cors.ALL_METHODS,
@@ -52,6 +56,7 @@ class AwsLearningStack(Stack):
         delete_product_fn = self._fn("DeleteProductFn", "delete_product", common_layer)
         product.add_method("DELETE", apigw.LambdaIntegration(delete_product_fn))
 
+        CfnOutput(self, "ProductsApiUrl", value=api.url)
 
     def _fn(self, name: str, folder: str, *layers: _lambda.ILayerVersion, **kw):
         """Lambda with the project's shared defaults."""
@@ -62,5 +67,6 @@ class AwsLearningStack(Stack):
             code=_lambda.Code.from_asset(f"lambdas/{folder}"),
             layers=list(layers),
             timeout=Duration.seconds(10),
+            environment={"STAGE_NAME": self.stage_name},
             **kw,
         )
