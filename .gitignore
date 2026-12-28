@@ -9,3 +9,7 @@ __pycache__
 cdk.out
 
 .DS_Store
+
+# Built by scripts/build_dependencies_layer.py
+layers/dependencies/python/
+layers/dependencies/.build-stamp

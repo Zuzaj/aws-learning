@@ -1,31 +1,30 @@
-"""Unexpected exceptions must become a generic 500, never a raw Lambda error."""
+"""Unexpected failures (e.g. DynamoDB down) must become a generic 500, never a raw Lambda error."""
 import json
 import logging
 import sys
 
 import pytest
 
-BOOM = RuntimeError("secret internal detail")
+VALID_BODY = {"title": "X", "category": "Home", "description": "d", "price": 1}
 
-
-def boom(*args, **kwargs):
-    raise BOOM
-
-
-# (lambda folder, name inside its module that we make explode, event)
 CASES = [
     ("get_product", "get_product", {"pathParameters": {"id": "prod_123"}}),
     ("get_all_products", "get_all_products", {}),
-    ("create_product", "create_product", {"body": json.dumps({"name": "X"})}),
-    ("update_product", "update_product", {"pathParameters": {"id": "prod_123"}, "body": "{}"}),
+    ("get_all_products", "get_products_by_category", {"queryStringParameters": {"category": "Electronics"}}),
+    ("create_product", "insert_product", {"body": json.dumps(VALID_BODY)}),
+    ("update_product", "update_product", {"pathParameters": {"id": "prod_123"}, "body": json.dumps(VALID_BODY)}),
     ("delete_product", "delete_product", {"pathParameters": {"id": "prod_123"}}),
 ]
 
 
-@pytest.mark.parametrize("folder,target,event", CASES, ids=[c[0] for c in CASES])
-def test_unexpected_error_returns_500(folder, target, event, load_handler, monkeypatch, caplog):
+@pytest.mark.parametrize("folder,target,event", CASES, ids=[f"{c[0]}:{c[1]}" for c in CASES])
+def test_unexpected_error_returns_500(folder, target, event, load_handler, products_db, monkeypatch, caplog):
     handler = load_handler(folder)
-    monkeypatch.setattr(sys.modules[f"lambda_handler_{folder}"], target, boom)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("secret internal detail")
+
+    monkeypatch.setattr(sys.modules["common.products_db"], target, boom)
 
     with caplog.at_level(logging.ERROR):
         res = handler(event, None)
@@ -37,11 +36,12 @@ def test_unexpected_error_returns_500(folder, target, event, load_handler, monke
     assert res["headers"]["Access-Control-Allow-Origin"] == "*"  # browsers can still read the error
 
 
-def test_handle_errors_passes_normal_responses_through():
-    from common.responses import create_response, handle_errors
+def test_dynamodb_client_error_returns_500(load_handler, products_db, monkeypatch):
+    from botocore.exceptions import ClientError
 
-    @handle_errors
-    def ok(event, context):
-        return create_response(200, {"ok": True})
+    def throttled(*args, **kwargs):
+        raise ClientError({"Error": {"Code": "ProvisionedThroughputExceededException", "Message": "x"}}, "GetItem")
 
-    assert ok({}, None)["statusCode"] == 200
+    monkeypatch.setattr(products_db.get_table(), "get_item", throttled)
+    res = load_handler("get_product")({"pathParameters": {"id": "prod_123"}}, None)
+    assert res["statusCode"] == 500

@@ -1,0 +1,4 @@
+# Third-party packages for the Lambda runtime. Built into layers/dependencies/python/
+# by scripts/build_dependencies_layer.py (runs automatically before every `cdk` command).
+# boto3 is NOT listed: the Lambda Python runtime already provides it.
+pydantic>=2.7,<3

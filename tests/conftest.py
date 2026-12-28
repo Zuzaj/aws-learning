@@ -1,8 +1,14 @@
-"""Shared pytest helpers: load Lambda handlers the way Lambda would (layer on the path)."""
+"""Shared pytest helpers.
+
+Handler tests run against moto's in-memory DynamoDB with the same key schema and
+GSI as the CDK table, so the real boto3 calls and expressions are exercised.
+"""
 import importlib
 import importlib.util
+import json
 import os
 import sys
+from decimal import Decimal
 
 import pytest
 
@@ -12,11 +18,24 @@ LAYER_PATH = os.path.join(ROOT, "layers", "common", "python")
 if LAYER_PATH not in sys.path:
     sys.path.insert(0, LAYER_PATH)
 
+SEED = [
+    {"id": "prod_123", "title": "Wireless Headphones", "category": "Electronics",
+     "description": "Noise cancelling", "price": Decimal("199.99"), "version": 1,
+     "created_at": "2024-01-01T00:00:00+00:00", "created_by": "seed",
+     "updated_at": "2024-01-01T00:00:00+00:00", "updated_by": "seed"},
+    {"id": "prod_456", "title": "USB-C Cable", "category": "Electronics", "price": Decimal("12.99"), "version": 1,
+     "created_at": "2024-01-01T00:00:00+00:00", "created_by": "seed",
+     "updated_at": "2024-01-01T00:00:00+00:00", "updated_by": "seed"},
+    {"id": "prod_789", "title": "Ceramic Mug", "category": "Home", "price": Decimal("8.49"), "version": 1,
+     "created_at": "2024-01-01T00:00:00+00:00", "created_by": "seed",
+     "updated_at": "2024-01-01T00:00:00+00:00", "updated_by": "seed"},
+]
+
 
 def _purge_modules():
-    """Forget the shared layer and handlers so every test starts with fresh in-memory data."""
+    """Forget the shared layer and handlers so every test starts clean."""
     for name in list(sys.modules):
-        if name == "common" or name.startswith(("common.", "layers.", "lambda_handler_")):
+        if name == "common" or name.startswith(("common.", "lambda_handler_")):
             del sys.modules[name]
 
 
@@ -28,7 +47,40 @@ def fresh_modules():
 
 
 @pytest.fixture
-def load_handler():
+def table(monkeypatch):
+    """A fresh Products table (3 seeded items) in a fake DynamoDB. Never touches real AWS."""
+    import boto3
+    from moto import mock_aws
+
+    for var in ("AWS_PROFILE", "AWS_ENDPOINT_URL", "AWS_SESSION_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    monkeypatch.setenv("TABLE_NAME", "Products")
+
+    with mock_aws():
+        t = boto3.resource("dynamodb").create_table(
+            TableName="Products",
+            KeySchema=[{"AttributeName": "id", "KeyType": "HASH"}],
+            AttributeDefinitions=[
+                {"AttributeName": "id", "AttributeType": "S"},
+                {"AttributeName": "category", "AttributeType": "S"},
+            ],
+            GlobalSecondaryIndexes=[{
+                "IndexName": "category-index",
+                "KeySchema": [{"AttributeName": "category", "KeyType": "HASH"}],
+                "Projection": {"ProjectionType": "ALL"},
+            }],
+            BillingMode="PAY_PER_REQUEST",
+        )
+        for item in SEED:
+            t.put_item(Item=item)
+        yield t
+
+
+@pytest.fixture
+def load_handler(table):
     """load_handler("create_product") -> that Lambda's `handler` function."""
 
     def _load(folder):
@@ -43,15 +95,14 @@ def load_handler():
 
 
 @pytest.fixture
-def products():
-    """The shared products module (same instance the handlers import)."""
-    return importlib.import_module("common.products")
+def products_db(table):
+    """The shared DynamoDB module (same instance the handlers import)."""
+    return importlib.import_module("common.products_db")
 
 
 @pytest.fixture
 def call():
     """call(handler, event) -> (status_code, parsed_body_or_None)."""
-    import json
 
     def _call(handler, event):
         res = handler(event, None)
@@ -59,3 +110,15 @@ def call():
         return res["statusCode"], (json.loads(body) if body else None)
 
     return _call
+
+
+@pytest.fixture
+def ValidationError(products_db):
+    """The ValidationError class the freshly loaded code raises (modules are reloaded per test)."""
+    return importlib.import_module("common.errors").ValidationError
+
+
+@pytest.fixture
+def errors(products_db):
+    """The freshly loaded error classes (modules are reloaded per test)."""
+    return importlib.import_module("common.errors")

@@ -1,1 +1,7 @@
 pytest==8.4.2
+# Same packages the Lambda layer gets (needed locally to run the tests)
+-r layers/dependencies/requirements.txt
+
+# DynamoDB code + tests (boto3 itself is provided by the Lambda runtime)
+boto3>=1.35
+moto[dynamodb]>=5,<6

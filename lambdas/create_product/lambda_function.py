@@ -1,16 +1,22 @@
-import json
-from common.products import create_product
-from common.responses import create_response, handle_errors
+import uuid
+
+from common import products_db
+from common.errors import ValidationError
+from common.product_schema import parse_product_input
+from common.request_utils import get_user_arn, parse_json_body
+from common.response_utils import create_success_response, handle_errors
 
 
 @handle_errors
 def handler(event, context):
-    try:
-        body = json.loads(event.get("body") or "{}")
-    except json.JSONDecodeError:
-        return create_response(400, {"error": "Invalid JSON"})
+    raw = parse_json_body(event)
 
-    if not body.get("name"):
-        return create_response(400, {"error": "name required"})
+    # The server owns ids; refuse rather than silently ignore.
+    if "id" in raw:
+        raise ValidationError("Product id is not allowed")
 
-    return create_response(201, create_product(body))
+    product = parse_product_input(raw).model_dump(exclude={"version"})  # version is set by the database layer
+    product["id"] = str(uuid.uuid4())
+
+    inserted = products_db.insert_product(product, get_user_arn(event))
+    return create_success_response(201, inserted)

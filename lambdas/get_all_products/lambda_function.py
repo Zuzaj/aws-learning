@@ -1,14 +1,15 @@
-from common.products import get_all_products, get_products_by_category
-from common.responses import create_response, handle_errors
+from common import products_db
+from common.request_utils import get_query_param
+from common.response_utils import create_success_response, handle_errors
 
 
 @handle_errors
 def handler(event, context):
-    category = (event.get("queryStringParameters") or {}).get("category")
+    category = get_query_param(event, "category")
 
     if category:
-        products = get_products_by_category(category)
+        products = products_db.get_products_by_category(category)  # GSI query
     else:
-        products = get_all_products()
+        products = products_db.get_all_products()  # scan
 
-    return create_response(200, products)
+    return create_success_response(200, products)
