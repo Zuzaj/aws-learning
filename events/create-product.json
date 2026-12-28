@@ -1,0 +1,21 @@
+{
+  "httpMethod": "POST",
+  "resource": "/products",
+  "path": "/products",
+  "pathParameters": null,
+  "queryStringParameters": null,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"title\": \"Gaming Mouse\", \"category\": \"Electronics\", \"description\": \"Wired optical mouse, 16000 DPI\", \"price\": 79.99}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "httpMethod": "POST",
+    "resourcePath": "/products",
+    "stage": "test",
+    "identity": {
+      "userArn": null,
+      "sourceIp": "127.0.0.1"
+    }
+  }
+}

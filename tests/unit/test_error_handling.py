@@ -5,15 +5,18 @@ import sys
 
 import pytest
 
+from tests.events import APIGatewayEvents as ev
+
 VALID_BODY = {"title": "X", "category": "Home", "description": "d", "price": 1}
 
+# (lambda folder, db function that we make explode, event)
 CASES = [
-    ("get_product", "get_product", {"pathParameters": {"id": "prod_123"}}),
-    ("get_all_products", "get_all_products", {}),
-    ("get_all_products", "get_products_by_category", {"queryStringParameters": {"category": "Electronics"}}),
-    ("create_product", "insert_product", {"body": json.dumps(VALID_BODY)}),
-    ("update_product", "update_product", {"pathParameters": {"id": "prod_123"}, "body": json.dumps(VALID_BODY)}),
-    ("delete_product", "delete_product", {"pathParameters": {"id": "prod_123"}}),
+    ("get_product", "get_product", ev.get_product("prod_123")),
+    ("get_all_products", "get_all_products", ev.get_products()),
+    ("get_all_products", "get_products_by_category", ev.get_products("Electronics")),
+    ("create_product", "insert_product", ev.create_product(VALID_BODY)),
+    ("update_product", "update_product", ev.update_product("prod_123", VALID_BODY)),
+    ("delete_product", "delete_product", ev.delete_product("prod_123")),
 ]
 
 
@@ -36,12 +39,12 @@ def test_unexpected_error_returns_500(folder, target, event, load_handler, produ
     assert res["headers"]["Access-Control-Allow-Origin"] == "*"  # browsers can still read the error
 
 
-def test_dynamodb_client_error_returns_500(load_handler, products_db, monkeypatch):
+def test_dynamodb_client_error_returns_500(load_handler, products_db, monkeypatch, events):
     from botocore.exceptions import ClientError
 
     def throttled(*args, **kwargs):
         raise ClientError({"Error": {"Code": "ProvisionedThroughputExceededException", "Message": "x"}}, "GetItem")
 
     monkeypatch.setattr(products_db.get_table(), "get_item", throttled)
-    res = load_handler("get_product")({"pathParameters": {"id": "prod_123"}}, None)
+    res = load_handler("get_product")(events.get_product("prod_123"), None)
     assert res["statusCode"] == 500

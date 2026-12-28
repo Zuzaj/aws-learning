@@ -1,0 +1,23 @@
+{
+  "httpMethod": "PUT",
+  "resource": "/products/{id}",
+  "path": "/products/prod_123",
+  "pathParameters": {
+    "id": "prod_123"
+  },
+  "queryStringParameters": null,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"title\": \"Wireless Headphones (2nd gen)\", \"category\": \"Audio\", \"description\": \"Quieter and lighter\", \"price\": 179.99}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "httpMethod": "PUT",
+    "resourcePath": "/products/{id}",
+    "stage": "test",
+    "identity": {
+      "userArn": null,
+      "sourceIp": "127.0.0.1"
+    }
+  }
+}

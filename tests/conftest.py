@@ -122,3 +122,20 @@ def ValidationError(products_db):
 def errors(products_db):
     """The freshly loaded error classes (modules are reloaded per test)."""
     return importlib.import_module("common.errors")
+
+
+@pytest.fixture
+def events():
+    """API Gateway event factory: events.get_product("prod_123"), events.create_product({...}), ..."""
+    from tests.events import APIGatewayEvents
+
+    return APIGatewayEvents
+
+
+def load_script(name):
+    """Import scripts/<name>.py (scripts/ is not a package)."""
+    path = os.path.join(ROOT, "scripts", f"{name}.py")
+    spec = importlib.util.spec_from_file_location(f"script_{name}", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module

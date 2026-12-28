@@ -1,0 +1,23 @@
+{
+  "httpMethod": "DELETE",
+  "resource": "/products/{id}",
+  "path": "/products/prod_789",
+  "pathParameters": {
+    "id": "prod_789"
+  },
+  "queryStringParameters": null,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": null,
+  "isBase64Encoded": false,
+  "requestContext": {
+    "httpMethod": "DELETE",
+    "resourcePath": "/products/{id}",
+    "stage": "test",
+    "identity": {
+      "userArn": null,
+      "sourceIp": "127.0.0.1"
+    }
+  }
+}

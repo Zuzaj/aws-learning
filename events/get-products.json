@@ -1,0 +1,21 @@
+{
+  "httpMethod": "GET",
+  "resource": "/products",
+  "path": "/products",
+  "pathParameters": null,
+  "queryStringParameters": null,
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": null,
+  "isBase64Encoded": false,
+  "requestContext": {
+    "httpMethod": "GET",
+    "resourcePath": "/products",
+    "stage": "test",
+    "identity": {
+      "userArn": null,
+      "sourceIp": "127.0.0.1"
+    }
+  }
+}
