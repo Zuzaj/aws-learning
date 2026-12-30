@@ -9,6 +9,7 @@ hand-write dicts. Use the `events` fixture:
     event = events.create_product(raw_body="{oops")   # body that is not valid JSON
 """
 import json
+from urllib.parse import quote_plus
 
 
 class APIGatewayEvents:
@@ -80,3 +81,37 @@ class APIGatewayEvents:
             "DELETE", "/products/{id}", f"/products/{product_id or ''}",
             path_params={"id": product_id} if product_id else None,
         )
+
+    @classmethod
+    def get_image_upload_url(cls, product_id, image_type=None):
+        """GET /products/{id}/images/upload-url[?type=...]."""
+        return cls._event(
+            "GET", "/products/{id}/images/upload-url", f"/products/{product_id or ''}/images/upload-url",
+            path_params={"id": product_id} if product_id else None,
+            query={"type": image_type} if image_type else None,
+        )
+
+    @classmethod
+    def get_image_download_url(cls, product_id, image_type=None):
+        """GET /products/{id}/images/download-url[?type=...]."""
+        return cls._event(
+            "GET", "/products/{id}/images/download-url", f"/products/{product_id or ''}/images/download-url",
+            path_params={"id": product_id} if product_id else None,
+            query={"type": image_type} if image_type else None,
+        )
+
+
+class S3Events:
+    """Events S3 sends to a Lambda trigger (not API Gateway)."""
+
+    @staticmethod
+    def object_created(*keys, bucket="test-images"):
+        """One record per key. Keys are URL-encoded like S3 does it (space -> +, '=' -> %3D)."""
+        return {"Records": [{
+            "eventSource": "aws:s3",
+            "eventName": "ObjectCreated:Put",
+            "s3": {
+                "bucket": {"name": bucket, "arn": f"arn:aws:s3:::{bucket}"},
+                "object": {"key": quote_plus(key, safe="/"), "size": 1024},
+            },
+        } for key in keys]}

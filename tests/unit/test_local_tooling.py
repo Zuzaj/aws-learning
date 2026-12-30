@@ -7,7 +7,7 @@ import aws_cdk.assertions as assertions
 import pytest
 
 from aws_learning.aws_learning_stack import AwsLearningStack
-from tests.conftest import ROOT, load_script
+from tests.conftest import ROOT, app_functions, load_script
 
 EVENTS_DIR = os.path.join(ROOT, "events")
 
@@ -60,9 +60,9 @@ def mk():
 
 def test_every_lambda_gets_the_local_environment(mk):
     local = mk.build_local_template(synthesized_template(), endpoint="http://host.docker.internal:8000")
-    functions = [r for r in local["Resources"].values() if r["Type"] == "AWS::Lambda::Function"]
-    assert len(functions) == 5
-    for fn in functions:
+    functions = app_functions(local)
+    assert len(functions) == 8
+    for fn in functions.values():
         env = fn["Properties"]["Environment"]["Variables"]
         assert env["AWS_ENDPOINT_URL_DYNAMODB"] == "http://host.docker.internal:8000"
         assert env["TABLE_NAME"] == "Products"  # replaced the CloudFormation Ref to the real table
@@ -73,9 +73,10 @@ def test_every_lambda_gets_the_local_environment(mk):
 def test_layers_and_code_assets_are_kept_so_sam_can_find_them(mk):
     original = synthesized_template()
     local = mk.build_local_template(original)
-    for logical_id, r in original["Resources"].items():
-        if r["Type"] in ("AWS::Lambda::Function", "AWS::Lambda::LayerVersion"):
-            assert local["Resources"][logical_id]["Metadata"] == r["Metadata"]  # aws:asset:path
+    ours = {**app_functions(original),
+            **{k: r for k, r in original["Resources"].items() if r["Type"] == "AWS::Lambda::LayerVersion"}}
+    for logical_id, r in ours.items():
+        assert local["Resources"][logical_id]["Metadata"] == r["Metadata"]  # aws:asset:path
     assert any(r["Type"] == "AWS::Lambda::LayerVersion" for r in local["Resources"].values())
 
 
@@ -84,7 +85,7 @@ def test_the_source_template_and_the_stack_are_not_modified(mk):
     snapshot = json.dumps(original, sort_keys=True)
     mk.build_local_template(original)
     assert json.dumps(original, sort_keys=True) == snapshot
-    for fn in (r for r in original["Resources"].values() if r["Type"] == "AWS::Lambda::Function"):
+    for fn in app_functions(original).values():
         assert "AWS_ENDPOINT_URL_DYNAMODB" not in fn["Properties"]["Environment"]["Variables"]
 
 

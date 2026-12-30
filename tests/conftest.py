@@ -80,6 +80,18 @@ def table(monkeypatch):
 
 
 @pytest.fixture
+def bucket(table):
+    """A fresh images bucket in the fake S3 (same moto session as the table). Returns a boto3 S3 client."""
+    import boto3
+
+    client = boto3.client("s3", region_name="us-east-1")
+    client.create_bucket(Bucket="test-images")
+    os.environ["BUCKET_NAME"] = "test-images"
+    yield client
+    os.environ.pop("BUCKET_NAME", None)
+
+
+@pytest.fixture
 def load_handler(table):
     """load_handler("create_product") -> that Lambda's `handler` function."""
 
@@ -132,6 +144,14 @@ def events():
     return APIGatewayEvents
 
 
+@pytest.fixture
+def s3_events():
+    """S3 trigger event factory: s3_events.object_created("products/prod_123/main.jpg")."""
+    from tests.events import S3Events
+
+    return S3Events
+
+
 def load_script(name):
     """Import scripts/<name>.py (scripts/ is not a package)."""
     path = os.path.join(ROOT, "scripts", f"{name}.py")
@@ -139,3 +159,14 @@ def load_script(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def app_functions(template):
+    """{logical id: resource} of OUR Lambdas, ignoring CDK's own helper Lambdas
+    (e.g. the one that empties a dev bucket before it is deleted).
+
+    Accepts an assertions.Template or a plain template dict.
+    """
+    resources = (template.find_resources("AWS::Lambda::Function") if hasattr(template, "find_resources")
+                 else {k: v for k, v in template["Resources"].items() if v["Type"] == "AWS::Lambda::Function"})
+    return {k: v for k, v in resources.items() if v["Properties"].get("Handler") == "lambda_function.handler"}

@@ -1,7 +1,8 @@
 """All DynamoDB access for the product catalog (handlers never touch boto3 directly).
 
 Table: partition key `id` (String), GSI `category-index` on `category`.
-Item: id, title, category, description, price (Decimal), version, created_at/by, updated_at/by.
+Item: id, title, category, description, price (Decimal), version, created_at/by, updated_at/by,
+and optionally image_keys (string set of S3 object keys, added by the image-upload trigger).
 
 Input is validated by product_schema before it gets here; this module only talks to DynamoDB.
 """
@@ -135,6 +136,29 @@ def update_product(product_id, fields, user_arn="unknown", expected_version=None
         if expected_version is not None and get_product(product_id) is not None:
             raise ConflictError("Product was modified by another user. Please refresh and try again.")
         raise NotFoundError(f"Product with id {product_id} does not exist")
+
+
+def add_product_image(product_id, image_key):
+    """Link an uploaded image (its S3 object key) to a product. False if there is no such product.
+
+    `image_keys` is a string SET: adding the same key twice changes nothing, which matters
+    because S3 notifications are delivered at least once (and re-uploads fire them again).
+    Deliberately leaves `version` alone, so a client's optimistic-locking PUT isn't broken
+    by an image landing in between.
+    """
+    try:
+        get_table().update_item(
+            Key={"id": product_id},
+            UpdateExpression="ADD #keys :key",
+            ConditionExpression="attribute_exists(#id)",  # never create a product just for an image
+            ExpressionAttributeNames={"#id": "id", "#keys": "image_keys"},
+            ExpressionAttributeValues={":key": {image_key}},
+        )
+        return True
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return False
+        raise
 
 
 def delete_product(product_id):

@@ -17,10 +17,12 @@ logger.setLevel(logging.INFO)
 
 
 def decimal_serializer(obj):
-    """DynamoDB returns numbers as Decimal, which json can't serialize."""
+    """DynamoDB returns numbers as Decimal and string sets as set; json can't serialize either."""
     if isinstance(obj, Decimal):
         # whole numbers (e.g. version 3) stay integers; prices become 199.99
         return int(obj) if obj == obj.to_integral_value() else float(obj)
+    if isinstance(obj, (set, frozenset)):
+        return sorted(obj)
     raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
 
 
